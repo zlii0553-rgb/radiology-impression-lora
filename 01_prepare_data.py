@@ -1,13 +1,6 @@
 """
 Step 1: prepare the IU X-ray (Open-i) reports for Findings -> Impression generation.
 
-Run in a Kaggle notebook (Settings: Internet ON; GPU not needed for this step).
-Either add the Kaggle dataset "chest-xrays-indiana-university" (it contains
-indiana_reports.csv), or leave it out and the script falls back to the
-Hugging Face copy "ykumards/open-i" (about 2 GB because it also holds images).
-
-Output: /kaggle/working/data/{train,val,test}.jsonl and a printed summary.
-Paste the printed summary back to Claude before moving to Step 2.
 """
 import glob
 import json
@@ -20,7 +13,7 @@ import pandas as pd
 SEED = 42
 OUT_DIR = "/kaggle/working/data" if os.path.isdir("/kaggle/working") else "data"
 
-# ---------------------------------------------------------------- 1. load
+# 1. ---------------------------load----------------------------------------
 csv_hits = glob.glob("/kaggle/input/**/indiana_reports.csv", recursive=True)
 if csv_hits:
     df = pd.read_csv(csv_hits[0])
@@ -38,7 +31,7 @@ print(f"Source: {source}")
 print(f"Raw reports: {len(df)}")
 
 
-# ---------------------------------------------------------------- 2. clean
+# 2. -------------------------clean---------------------------------------
 def clean(text):
     if not isinstance(text, str):
         return ""
@@ -61,10 +54,10 @@ print(f"Dropped exact duplicate (findings, impression) pairs: {before - len(df)}
 xxxx_share = df["findings"].str.contains("XXXX").mean()
 print(f"Reports whose findings contain the de-id token XXXX: {xxxx_share:.1%}")
 
-# ---------------------------------------------------------------- 3. normal vs abnormal (heuristic)
+# 3. -----------------------------normal vs abnormal (heuristic)----------------------------------- 
 NORMAL_START = re.compile(
     r"^(no acute|normal chest|negative chest|no active|no evidence of acute|"
-    r"no radiographic evidence of acute|no acute cardiopulmonary|unremarkable)"
+    r"no radiographic evidence of acute|no acute cardiopulmonary|unremarkable|no significant)"
 )
 
 
@@ -77,7 +70,7 @@ def is_normal(impression):
 df["is_normal"] = df["impression"].map(is_normal)
 print(f"Impressions labelled NORMAL by the heuristic: {df['is_normal'].mean():.1%}")
 
-# ---------------------------------------------------------------- 4. leakage-free split
+# 4. -------------------------- leakage-free split-------------------------------------- 
 # Identical findings text must never appear in both train and test,
 # so we split by groups of normalised findings, not by row.
 df["group"] = df["findings"].str.lower().str.replace(r"[^a-z ]", "", regex=True)
@@ -90,7 +83,7 @@ for i, g in enumerate(groups):
 df["split"] = df["group"].map(split_of)
 print(f"Distinct findings texts: {n} (reports sharing a findings text: {len(df) - n})")
 
-# ---------------------------------------------------------------- 5. summary stats
+# 5. ----------------------------summary stats------------------------------------
 for name in ["train", "val", "test"]:
     part = df[df["split"] == name]
     print(
@@ -111,12 +104,12 @@ if len(test):
         f"{(test['impression'] == top.index[0]).mean():.1%}"
     )
 
-# ---------------------------------------------------------------- 6. eyeball check of the heuristic
+# 6. ----------------------eyeball check of the heuristic---------------------------------
 print("\n20 random impressions with the heuristic label (check these by eye):")
 for _, r in df.sample(20, random_state=SEED).iterrows():
     print(f"  [{'NORMAL' if r['is_normal'] else 'ABNORM'}] {r['impression'][:110]}")
 
-# ---------------------------------------------------------------- 7. save
+# 7. ---------------------------save-------------------------------------
 os.makedirs(OUT_DIR, exist_ok=True)
 for name in ["train", "val", "test"]:
     part = df[df["split"] == name]
