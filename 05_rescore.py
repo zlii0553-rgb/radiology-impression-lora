@@ -1,6 +1,10 @@
 """
 Step 5: re-score every system with the sentence-level normal rule (v2) and run the significance tests.
 
+Reads the per-example prediction files written by Steps 2-3 (preds_*.csv). ROUGE-L and BERTScore
+are already stored per example, so no GPU, model or BERTScore download is needed.
+
+Usage:  python 05_rescore.py <folder with preds_*.csv> [<output folder>]
 """
 import glob
 import os
@@ -16,9 +20,11 @@ PRED_DIR = sys.argv[1] if len(sys.argv) > 1 else "/kaggle/working/outputs"
 OUT_DIR = sys.argv[2] if len(sys.argv) > 2 else PRED_DIR
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# uid 202: the findings text has no observations ("AP and lateral view of the chest."), so the
-# impression cannot be inferred from the input. Excluded for every system.
-EXCLUDE = {202}
+# Reports whose impression cannot be inferred from the findings text (found during manual review);
+# excluded for every system:
+#   202  findings are only "AP and lateral view of the chest." (no observations)
+#   2168 impression reports dextroscoliosis, which the findings never mention
+EXCLUDE = {202, 2168}
 SEED, N_BOOT = 42, 10_000
 
 preds = {}
