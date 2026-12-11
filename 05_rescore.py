@@ -1,10 +1,6 @@
 """
 Step 5: re-score every system with the sentence-level normal rule (v2) and run the significance tests.
 
-Reads the per-example prediction files written by Steps 2-3 (preds_*.csv). ROUGE-L and BERTScore
-are already stored per example, so no GPU, model or BERTScore download is needed.
-
-Usage:  python 05_rescore.py <folder with preds_*.csv> [<output folder>]
 """
 import glob
 import os
